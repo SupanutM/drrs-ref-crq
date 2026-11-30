@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import PropTypes from "prop-types";
 import { useNavigate } from "react-router-dom";
 import PlanSummaryView from "../view/PlanSummaryView";
+import { logger } from "utils/logger";
 
 function PlanSummaryController({ routerState }) {
     const navigate = useNavigate();
@@ -52,7 +53,7 @@ function PlanSummaryController({ routerState }) {
                 });
                 setHtmlContent(html);
             } catch (error) {
-                console.error("Failed to fetch contract HTML", error);
+                logger.error("Failed to fetch contract HTML", error);
                 setHtmlContent("<div style='color:red;text-align:center;'>ไม่สามารถโหลดข้อมูลสัญญากรุณาลองใหม่อีกครั้ง</div>");
                 // backend (เช่น checkSystemOpenMiddleware ตอนปิดระบบ) ตอบ error กลับมาที่ key
                 // "status_message" ไม่ใช่ "message"
@@ -98,7 +99,7 @@ function PlanSummaryController({ routerState }) {
                 await cancelDebtRestructure({ accounts });
             }
         } catch (error) {
-            console.error("Failed to cancel plan", error);
+            logger.error("Failed to cancel plan", error);
         } finally {
             setIsLoading(false);
             navigate("/drrs/consent", { replace: true });

@@ -1,4 +1,5 @@
 import { apiAxiosInstance, post } from "./handler";
+import { logger } from "utils/logger";
 
 export const encryptGCM = async (payload) => {
   try {
@@ -11,7 +12,7 @@ export const encryptGCM = async (payload) => {
     );
     return result;
   } catch (error) {
-    console.error(error);
+    logger.error("encryptGCM Error:", error);
     throw error;
   }
 };
@@ -32,7 +33,7 @@ export const encryptGCMBatch = async (values) => {
     );
     return result?.encrypted || {};
   } catch (error) {
-    console.error(error);
+    logger.error("encryptGCMBatch Error:", error);
     throw error;
   }
 };

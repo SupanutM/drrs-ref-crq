@@ -14,6 +14,7 @@ import MKTypography from "components/MKTypography";
 import DefaultNavbar from "examples/Navbars/DefaultNavbar";
 
 import PlanSummaryController from "./page/controller/PlanSummaryController";
+import { logger } from "utils/logger";
 import routes from "routes";
 
 function PlanSummary() {
@@ -24,7 +25,7 @@ function PlanSummary() {
     // ตรวจสอบว่ามีข้อมูล routerState ส่งมาด้วยหรือไม่
     useEffect(() => {
         if (!routerState) {
-            console.warn("[PlanSummary] No routerState found, redirecting to select-plan...");
+            logger.warn("[PlanSummary] No routerState found, redirecting to consent...");
             navigate("/drrs/consent", { replace: true });
         }
     }, [navigate, routerState]);

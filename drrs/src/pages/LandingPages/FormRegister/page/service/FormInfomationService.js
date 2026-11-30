@@ -4,6 +4,7 @@ import { verifyLaserId } from "api/verify";
 // import { addRegister, checkDupEarthQuake, exportCidToDebtTracking } from "api/register";
 import { encryptGCMBatch } from "api/crypto";
 import { setToken } from "utils/authToken";
+import { logger } from "utils/logger";
 
 /**
  * 1. ฟังก์ชันตรวจสอบการลงทะเบียนซ้ำ (ใช้ได้ทั้งบุคคลธรรมดาและนิติบุคคล)
@@ -21,7 +22,7 @@ import { setToken } from "utils/authToken";
         // คืนค่าผลลัพธ์กลับไปให้ Controller ตัดสินใจต่อ
         return resCheckDup;
     } catch (error) {
-        console.error("Service Error (checkDuplicateUser):", error);
+        logger.error("Service Error (checkDuplicateUser):", error);
         throw error; // โยน Error กลับไปให้ Controller เผื่อใช้แสดง Alert
     }
 }; */
@@ -71,7 +72,7 @@ export const verifyCitizenCard = async ({ digitNo, citizenId, name, surname, dat
 
         return resVerify;
     } catch (error) {
-        console.error("Service Error (verifyCitizenCard):", error);
+        logger.error("Service Error (verifyCitizenCard):", error);
         throw error;
     }
 };
@@ -93,7 +94,7 @@ export const verifyCitizenCard = async ({ digitNo, citizenId, name, surname, dat
 //         const resTarget = await findCustTargetByCitizenIdAndCifNo(payload);
 //         return resTarget;
 //     } catch (error) {
-//         console.error("Service Error (checkCustomerTarget):", error);
+//         logger.error("Service Error (checkCustomerTarget):", error);
 //         throw error;
 //     }
 // };
@@ -166,7 +167,7 @@ export const verifyCitizenCard = async ({ digitNo, citizenId, name, surname, dat
         }
 
     } catch (error) {
-        console.error("Service Error (submitRegistration):", error);
+        logger.error("Service Error (submitRegistration):", error);
         throw error;
     }
 }; */

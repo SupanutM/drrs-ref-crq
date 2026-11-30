@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import HaircutPlanView from "../view/HaircutPlanView";
 import { paymentChannels } from "../services/LoanPlanDetailService"
 import { saveDebtRestructure } from "api/register";
+import { logger } from "utils/logger";
 
 
 function HaircutPlanController(props) {
@@ -68,7 +69,7 @@ function HaircutPlanController(props) {
 
         } catch (error) {
             setIsLoading(false);
-            console.error("Submit Installment Plan Error:", error);
+            logger.error("Submit Haircut Plan Error:", error);
             const errorMessage = error.response?.data?.message || error.message || "ระบบขัดข้อง ไม่สามารถบันทึกข้อมูลได้ในขณะนี้";
             setWarnMessage(errorMessage);
             setIsWarnModalOpen(true);

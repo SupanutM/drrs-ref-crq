@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import PropTypes from "prop-types";
 import GenContractView from '../view/GenContractView';
 import * as PdfService from "../services/GenContractService.js";
+import { logger } from "utils/logger";
 
 function GenContractController(props) {
     // eslint-disable-next-line no-unused-vars
@@ -73,7 +74,7 @@ function GenContractController(props) {
             setPdfData({ url: localUrl, filename: fileName });
 
         } catch (error) {
-            console.error(error);
+            logger.error("GenContract Error:", error);
             const errorMessage = error.response?.data?.message || error.message;
             alert("ไม่สามารถสร้างเอกสารได้: " + errorMessage);
         } finally {

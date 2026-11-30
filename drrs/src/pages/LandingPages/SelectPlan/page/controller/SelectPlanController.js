@@ -289,7 +289,7 @@ function SelectPlanController(props) {
                 setIsWarnModalOpen(true);
             }
         } catch (error) {
-            console.error("Submit Plan Error:", error);
+            logger.error("Submit Plan Error:", error);
             // backend (เช่น checkSystemOpenMiddleware ตอนปิดระบบ) ตอบ error กลับมาที่ key
             // "status_message" ไม่ใช่ "message" — ถ้าอ่านผิด key จะเหลือ error.message ของ axios
             // เอง (เช่น "Request failed with status code 503") ซึ่งไม่ใช่ข้อความจริงจาก backend

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import PropTypes from "prop-types";
 
 import { saveDebtRestructure } from "api/register";
+import { logger } from "utils/logger";
 import InstallmentPlanView from "../view/InstallmentPlanView";
 
 function InstallmentPlanController(props) {
@@ -64,7 +65,7 @@ function InstallmentPlanController(props) {
 
         } catch (error) {
             setIsLoading(false);
-            console.error("Submit Installment Plan Error:", error);
+            logger.error("Submit Installment Plan Error:", error);
             const errorMessage = error.response?.data?.message || error.message || "ระบบขัดข้อง ไม่สามารถบันทึกข้อมูลได้ในขณะนี้";
             setWarnMessage(errorMessage);
             setIsWarnModalOpen(true);
