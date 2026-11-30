@@ -1,4 +1,6 @@
 const UtilService = require("../../services/util/utilService");
+const baseLogger = require("../../utils/logger");
+const logger = baseLogger.child({ context: "utilController" });
 
 const encryptionController = (req, res) => {
     try {
@@ -42,7 +44,13 @@ const encryptionController = (req, res) => {
             encrypted: encryptedResult
         });
     } catch (error) {
-        return res.status(500).json({ status_flag: false, status_message: error.message });
+        // log แค่ error.message ห้าม log ค่าที่ส่งมาเข้ารหัส (เป็นข้อมูลส่วนบุคคล)
+        // ไม่ส่ง error.message กลับไปให้ client (อาจมีข้อมูลระบบหลุด)
+        logger.error(`[encryption] เข้ารหัสไม่สำเร็จ: ${error.message}`);
+        return res.status(500).json({
+            status_flag: false,
+            status_message: "ไม่สามารถประมวลผลข้อมูลได้ กรุณาลองใหม่อีกครั้ง"
+        });
     }
 };
 

@@ -27,10 +27,11 @@ const checkPlanController = async (req, res) => {
         return res.status(200).json(result);
 
     } catch (error) {
-        // กรณีระบบมีปัญหา (HTTP 500 Internal Server Error)
+        // กรณีระบบมีปัญหา (HTTP 500) — log รายละเอียดฝั่ง server ไม่ส่ง error.message ให้ client
+        logger.error(`[checkPlan] ตรวจสอบแผนไม่สำเร็จ: ${error.message}`);
         return res.status(500).json({
             status: false,
-            message: error.message
+            message: "เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่อีกครั้ง"
         });
     }
 };

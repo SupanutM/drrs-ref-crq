@@ -38,10 +38,10 @@ const previewContractHtmlController = async (req, res) => {
         res.send(htmlContent);
     } catch (error) {
         logger.error(`Error previewing contract HTML: ${error.message}`);
+        // ไม่ส่ง error.message กลับไปให้ client (อาจมีข้อมูลระบบหลุด) รายละเอียดอยู่ใน log แล้ว
         res.status(500).json({
             success: false,
-            message: 'Failed to preview contract HTML',
-            error: error.message
+            message: 'ไม่สามารถโหลดข้อมูลสัญญาได้ กรุณาลองใหม่อีกครั้ง'
         });
     }
 };

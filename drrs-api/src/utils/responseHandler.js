@@ -7,14 +7,19 @@ const sendSuccess = (res, message = 'ดำเนินการสำเร็�
     });
 };
 
+// แนบรายละเอียด error เฉพาะ Dev และ UAT (ไว้ไล่ปัญหาตอนทดสอบ)
+// ค่าอื่นทั้งหมด รวมถึงไม่ได้ตั้ง NODE_ENV = ไม่แนบ (กันหลุดบน Production)
+// (เดิมเช็ค !== 'production' ทำให้ server ที่ไม่ได้ตั้ง/สะกด NODE_ENV ผิด ส่งรายละเอียดหลุดออกไป)
+const SHOW_ERROR_DETAIL_ENVS = ['development', 'uat'];
+
 const sendError = (res, message = 'เกิดข้อผิดพลาดในระบบ', statusCode = 500, errorDetails = null) => {
     const response = {
         success: false,
         message: message
     };
 
-    // ส่งรายละเอียด Error เพิ่มเติมเฉพาะช่วง Development (ถ้ามี)
-    if (errorDetails && process.env.NODE_ENV !== 'production') {
+    const nodeEnv = String(process.env.NODE_ENV || '').trim().toLowerCase();
+    if (errorDetails && SHOW_ERROR_DETAIL_ENVS.includes(nodeEnv)) {
         response.error = errorDetails.message || errorDetails;
     }
 

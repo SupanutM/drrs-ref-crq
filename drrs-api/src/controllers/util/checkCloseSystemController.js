@@ -1,4 +1,6 @@
 const { checkCloseSystemService } = require('../../services/util/checkCloseSystem');
+const baseLogger = require('../../utils/logger');
+const logger = baseLogger.child({ context: 'checkCloseSystemController' });
 
 const checkCloseSystemController = async (req, res) => {
     try {
@@ -18,10 +20,11 @@ const checkCloseSystemController = async (req, res) => {
         return res.status(200).json(result);
 
     } catch (error) {
-        // กรณีระบบมีปัญหา (HTTP 500 Internal Server Error)
-        return res.status(500).json({ 
-            status: false, 
-            message: error.message 
+        // กรณีระบบมีปัญหา (HTTP 500) — log รายละเอียดฝั่ง server ไม่ส่ง error.message ให้ client
+        logger.error(`[checkCloseSystem] เช็คสถานะระบบไม่สำเร็จ: ${error.message}`);
+        return res.status(500).json({
+            status: false,
+            message: "เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่อีกครั้ง"
         });
     }
 };

@@ -60,16 +60,16 @@ const lookupCustomer = async (req, res) => {
         logger.error(`[lookupCustomer] Error calling CUST API: ${error.message}`);
         if (error.response) {
             logger.error(`[lookupCustomer] CUST API error status: ${error.response.status}`);
+            // ไม่ส่ง body ที่ CUST360 ตอบกลับมา (error.response.data) ให้ client — log แค่ status ไว้แล้ว
             return res.status(error.response.status).json({
                 success: false,
-                message: "ไม่สามารถดึงข้อมูลลูกค้าจากระบบได้",
-                error: error.response.data
+                message: "ไม่สามารถดึงข้อมูลลูกค้าจากระบบได้"
             });
         }
+        // ไม่ส่ง error.message กลับไปให้ client (อาจมีข้อมูลระบบหลุด) รายละเอียดอยู่ใน log แล้ว
         return res.status(500).json({
             success: false,
-            message: "Internal Server Error",
-            error: error.message
+            message: "เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่อีกครั้ง"
         });
     }
 };
@@ -101,10 +101,10 @@ const updateCustomerAddress = async (req, res) => {
 
     } catch (error) {
         logger.error(`[updateCustomerAddress] Error: ${error.message}`);
+        // ไม่ส่ง error.message กลับไปให้ client (อาจมีข้อมูลระบบหลุด) รายละเอียดอยู่ใน log แล้ว
         return res.status(500).json({
             success: false,
-            message: "Internal Server Error",
-            error: error.message
+            message: "เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่อีกครั้ง"
         });
     }
 };
