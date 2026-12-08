@@ -44,6 +44,7 @@
   },
   "scripts": {
     "dev": "react-scripts start",
+    "dev:local": "set LOCAL_BACKEND_URL=https://localhost:5000/drrs-api&&react-scripts start",
     "build": "set HTTPS=true&&react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
