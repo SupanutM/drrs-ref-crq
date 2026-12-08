@@ -86,14 +86,17 @@ const getCustomerFullAddress = async (customer_number, citizen_id) => {
                 let distPrefix = addressObj.province_code === '10' ? 'เขต' : 'อ.';
                 let provPrefix = addressObj.province_code === '10' ? '' : 'จ.';
 
+                // ชื่อใน master บางแถวมีคำนำหน้าอยู่แล้ว (เช่น "เขตบางรัก") — ไม่เติมซ้ำ
+                const withPrefix = (prefix, name, existing) => existing.some((p) => name.startsWith(p)) ? name : `${prefix}${name}`;
+
                 const parts = [
                     addressObj.address_long_lines.address1,
                     addressObj.address_long_lines.address2,
                     addressObj.address_long_lines.address3,
                     addressObj.address_long_lines.address4,
-                    subDistrictName ? `${subDistPrefix}${subDistrictName}` : '',
-                    districtName ? `${distPrefix}${districtName}` : '',
-                    provinceName ? `${provPrefix}${provinceName}` : '',
+                    subDistrictName ? withPrefix(subDistPrefix, subDistrictName, ['แขวง', 'ตำบล', 'ต.']) : '',
+                    districtName ? withPrefix(distPrefix, districtName, ['เขต', 'อำเภอ', 'อ.']) : '',
+                    provinceName ? withPrefix(provPrefix, provinceName, ['จังหวัด', 'จ.']) : '',
                     addressObj.postal || addressObj.zip_code || addressObj.zipcode
                 ].filter(p => p && p.trim() !== "");
                 fullAddress = parts.join(" ");
