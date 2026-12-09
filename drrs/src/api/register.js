@@ -35,7 +35,9 @@ export const generateContractPdf = async (payload) => {
     try {
         // backend ตอบเป็น base64 JSON ({ success, base64, fileName }) — ไม่ใช่ blob แล้ว
         // (เปลี่ยนมาใช้ pdfkit ฝั่ง backend แทน puppeteer)
-        const response = await apiAxiosInstance.post("/api/generate-contract", payload);
+        // request นี้ทำหลายขั้น (บันทึกแผน -> สร้าง PDF -> ส่งอีเมล -> ส่ง CBS) จึงขยาย timeout
+        // เกินค่า default 60 วินาทีของ instance
+        const response = await apiAxiosInstance.post("/api/generate-contract", payload, { timeout: 120000 });
         return response.data;
     } catch (error) {
         logger.error("generate-contract Error:", error);

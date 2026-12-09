@@ -124,8 +124,8 @@ Digital-Loan/
 | 1 | `/drrs/consent` | ข้อตกลงและความยินยอม (ล้าง token เก่า + เช็คสถานะเปิด/ปิดระบบ) | ไม่มี |
 | 2 | `/drrs/form` | กรอกข้อมูล / ตรวจสอบ Laser ID → แล้วเด้ง modal กรอกรายได้ | `SessionGuard` |
 | 3 | `/drrs/plan-preview` | หน้าแนะนำก่อนเลือกแผน | `SessionGuard` |
-| 4 | `/drrs/select-plan` | เลือกแผนต่อบัญชี + เช็ครายได้ + บันทึกแผน | `SessionGuard` |
-| 5 | `/drrs/plan-summary` | ดูสัญญา (HTML) → ยอมรับ → ลงทะเบียน CBS → ดาวน์โหลด PDF → กลับ consent | `SessionGuard` |
+| 4 | `/drrs/select-plan` | เลือกแผนต่อบัญชี + เช็ครายได้ (ยังไม่บันทึกแผน) | `SessionGuard` |
+| 5 | `/drrs/plan-summary` | ดูสัญญา (HTML) → ยอมรับ → บันทึกแผน → ลงทะเบียน CBS → สร้าง PDF → ส่งอีเมล → ดาวน์โหลด PDF → กลับ consent | `SessionGuard` |
 | — | `/drrs/plan`, `/drrs/plan-detail`, `/drrs/contract` | หน้าเดิม ยังมี route แต่ flow หลักไม่มีปุ่มพาเข้าแล้ว | `SessionGuard` |
 
 **รายละเอียด flow ที่ควรรู้:**
@@ -139,9 +139,12 @@ Digital-Loan/
 * รายได้ถูกเช็คทั้งฝั่งหน้าเว็บและฝั่ง backend (backend เช็คจาก DB เสมอ กัน bypass)
   แผนที่ `is_check_income='0'` ไม่ต้องเช็ค และยอดผ่อนเดิมของบัญชีอื่นถูกรวมเข้าไปด้วย
 * แผนปิดบัญชี (Haircut) ที่เลย `expire_date` แล้ว backend จะไม่ให้บันทึก (เทียบวันตามเวลาไทยด้วยนาฬิกา server)
-* ตอนกดยอมรับสัญญา: CBS Inquiry → CBS Register → สร้าง PDF เฉพาะบัญชีที่ CBS รับ → เก็บสำเนาลง DB → ส่งอีเมล (เบื้องหลัง)
+* ตอนกดยอมรับสัญญา (request เดียว `/api/generate-contract`): บันทึกแผน → CBS Inquiry + CBS Register → สร้าง PDF (เฉพาะบัญชีที่ CBS รับ) → เก็บสำเนาลง DB → ส่งอีเมล → ดาวน์โหลด
+  พร้อมสถานะแต่ละขั้น (`steps`) ให้หน้าเว็บโชว์ใน modal
+  * ไม่มีอีเมลลูกค้า → ข้ามส่งอีเมล / ส่งอีเมลไม่สำเร็จ → เตือนให้ดาวน์โหลดเอกสาร/ติดต่อสาขา (ทั้งสองกรณียังดาวน์โหลดไฟล์ได้)
   * บางบัญชีถูก CBS ปฏิเสธ → หน้าเว็บเตือนก่อน แล้วยังดาวน์โหลดสัญญาของบัญชีที่ผ่านได้
-  * ทุกบัญชีถูกปฏิเสธ → ไม่มี PDF ไม่ส่งเมล หน้าเว็บพากลับ consent
+  * ทุกบัญชีถูกปฏิเสธ → ไม่สร้าง PDF ไม่ส่งเมล หน้าเว็บยกเลิกแผนแล้วพากลับ consent
+  * CBS รับแล้วแต่สร้าง PDF พัง → กดยอมรับซ้ำได้ ระบบไม่ส่ง CBS ซ้ำ แค่สร้างไฟล์ใหม่
 * หน้า `plan-summary` กันปุ่ม Back ของเบราว์เซอร์ และกด "ยกเลิก" = ยกเลิกแผนที่บันทึกไว้แล้วกลับ consent
 
 ### 🏦 ฝั่งเจ้าหน้าที่ (Admin)
@@ -283,6 +286,7 @@ Digital-Loan/
    `JWT_ADMIN_EXPIRES_IN` (480m), `RATE_LIMIT_WINDOW_MS` (60000), `RATE_LIMIT_MAX` (1000),
    `DB_POOL_MAX` (20), `DB_CONN_TIMEOUT_MS` (30000), `DB_IDLE_TIMEOUT_MS` (30000),
    `DB_LOG_QUERIES` (false), `DB_SLOW_QUERY_MS` (1000), `CBS_REGIS_DIGITALLOAN_SERVICE_NAME` (REGDTLN69),
+   `GET_ACCESS_TOKEN_TIMEOUT_SEC` (10), `CBS_INQUIRY_ACCOUNT_TIMEOUT_SEC` (10), `CBS_REGIS_DIGITALLOAN_TIMEOUT_SEC` (20) — timeout เรียก SSO/CBS หน่วยวินาที,
    `AD_ALLOWED_DEPARTMENTS` (ว่าง = ไม่จำกัด), `ADMIN_LOGIN_BYPASS` (false), `LOAD_TEST_MODE` (false)
 
 2. **`drrs/public/config.js`** — Runtime config ของฝั่งเว็บ:

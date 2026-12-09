@@ -4,6 +4,7 @@ const { AppDataSource } = require('../../config/database');
 const createStepService = require('../../services/util/systemLog/createStepService');
 const tblAccountHairCut = require('../../entities/tblAccountHairCut');
 const tblAccountInstallment = require('../../entities/tblAccountInstallment');
+const tblSettingsStep = require('../../entities/tblSettingsStep');
 const { ownsAccount } = require('../../middleware/authMiddleware');
 const logger = baseLogger.child({ context: 'cancelDebtRestructureController' });
 
@@ -26,6 +27,15 @@ const cancelDebtRestructureController = async (req, res) => {
         const username = 'DRRS';
 
         for (const accountNo of accounts) {
+            // บัญชีที่ CBS รับลงทะเบียนไปแล้ว (stepSendToCbs = "1") ยกเลิกแผนฝั่ง DRRS ไม่ได้
+            // — ไม่งั้น DRRS จะบอกว่าไม่มีแผน ทั้งที่ CBS ลงทะเบียนไว้แล้ว (ลำดับขั้นตอนตอนกดยอมรับ
+            // ส่ง CBS ก่อนสร้างไฟล์สัญญา จึงมีเคส CBS รับแล้วแต่สร้างไฟล์พัง แล้วลูกค้ากดยกเลิก)
+            const settingStep = await AppDataSource.getRepository(tblSettingsStep).findOne({ where: { accountNo } });
+            if (settingStep && String(settingStep.stepSendToCbs).trim() === '1') {
+                logger.warn(`ข้ามการยกเลิกแผนของบัญชี ${accountNo}: CBS ลงทะเบียนแล้ว (step_send_to_cbs = 1)`);
+                continue;
+            }
+
             // Soft delete from tbl_account_installment
             await AppDataSource.getRepository(tblAccountInstallment).update(
                 { accountNo: accountNo, status: '1' },

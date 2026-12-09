@@ -15,7 +15,7 @@ const logger = baseLogger.child({ context: 'inquiryAccountService' });
  * ต้องยิงแยกตามแผนที่ต้องการข้อมูล (spec ใหม่ 2026-09-15):
  *   SubMethod: "SUMALL"   DataInput: ""            -> ใช้กับแผน Haircut (plan 1) และตอนต้องการ
  *                                                      วงเงิน/ภาระหนี้/เงินต้น/ดอกเบี้ย (ทั้ง 2 แผน)
- *   SubMethod: "NEXTPLN1" DataInput: "#<งวด>"      -> ใช้กับแผนผ่อนชำระ (plan 2) เพื่อดู
+ *   SubMethod: "NEXTPLN1" DataInput: "<งวด>#"      -> ใช้กับแผนผ่อนชำระ (plan 2) เพื่อดู
  *                                                      กำหนดชำระงวดถัดไป (ScheduledNextDate)
  *                                                      <งวด> = installment_terms ต้องมีค่าเสมอ (ห้ามว่าง)
  *
@@ -59,7 +59,8 @@ const inquiryAccountService = async ({ accountNo, subMethod, installmentTerms, s
             DataInput: dataInput,
         };
 
-        const response = await axios.post(env.cbsInquiryAccountUrl, body, { headers });
+        // timeout (CBS_INQUIRY_ACCOUNT_TIMEOUT_SEC) — inquiry อ่านอย่างเดียว ถ้าเกินเวลาถือว่าดึงข้อมูลไม่ได้ (catch ด้านล่าง)
+        const response = await axios.post(env.cbsInquiryAccountUrl, body, { headers, timeout: env.cbsInquiryAccountTimeoutMs });
 
         // CBS ตอบ HTTP 200 มาได้แม้ Status เป็น "REJECT" — เช็ค Status ในตัว body เสมอ
         const cbsStatus = String(response.data?.Status || '').toUpperCase();

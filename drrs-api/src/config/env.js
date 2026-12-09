@@ -50,6 +50,16 @@ function buildAdUrl(adUrl, adPort) {
     return `${adUrl}:${adPort}`;
 }
 
+/**
+ * แปลงค่า timeout ที่ตั้งเป็น "วินาที" ใน .env ให้เป็นมิลลิวินาทีที่ axios ต้องการ
+ * - ไม่ตั้ง / ไม่ใช่ตัวเลข / <= 0 -> ใช้ค่า default (วินาที) ที่ระบุ — ไม่ปล่อยให้เป็น 0
+ *   เพราะ axios ตีความ timeout 0 ว่า "ไม่จำกัดเวลา" ซึ่งเป็นปัญหาที่ต้องการแก้
+ */
+function secondsToMs(value, defaultSeconds) {
+    const seconds = Number(value);
+    return (Number.isFinite(seconds) && seconds > 0 ? seconds : defaultSeconds) * 1000;
+}
+
 // ส่งออกตัวแปรไปให้ไฟล์อื่นๆ นำไปใช้ต่อ
 module.exports = {
     port: process.env.PORT || 3000,
@@ -155,5 +165,14 @@ module.exports = {
     cbsRegisDigitalLoanAppId: process.env.CBS_REGIS_DIGITALLOAN_APP_ID,
     cbsRegisDigitalLoanAppKey: process.env.CBS_REGIS_DIGITALLOAN_APP_KEY,
     // ServiceName ตาม spec (sub service ภายใต้ 8002) — ระบุเป็น "REGDTLN69"
-    cbsRegisDigitalLoanServiceName: process.env.CBS_REGIS_DIGITALLOAN_SERVICE_NAME || 'REGDTLN69'
+    cbsRegisDigitalLoanServiceName: process.env.CBS_REGIS_DIGITALLOAN_SERVICE_NAME || 'REGDTLN69',
+
+    // Timeout ของการเรียกระบบภายนอก — ตั้งใน .env เป็น "วินาที" (ไม่บังคับ ไม่ได้อยู่ใน requiredVariables)
+    // เดิมไม่มี timeout เลย CBS/SSO ค้างแล้ว request ของลูกค้าจะรอจนหน้าเว็บหมดเวลา (120 วินาที)
+    // ค่า default เลือกให้กรณีแย่สุด (ลูกค้า 4 บัญชีผ่อนชำระ = inquiry 8 ครั้งต่อกัน) รวมแล้วยังไม่เกิน 120 วินาที:
+    //   10 (SSO) + 8 x 10 (inquiry) + 20 (register ยิงขนานกัน) = 110 วินาที
+    // ชื่อตัวแปรใน .env ตั้งให้ตรงกับชื่อกลุ่มของ URL ตัวนั้นๆ (GET_ACCESS_TOKEN_*, CBS_INQUIRY_ACCOUNT_*, CBS_REGIS_DIGITALLOAN_*)
+    getAccessTokenTimeoutMs: secondsToMs(process.env.GET_ACCESS_TOKEN_TIMEOUT_SEC, 10),
+    cbsInquiryAccountTimeoutMs: secondsToMs(process.env.CBS_INQUIRY_ACCOUNT_TIMEOUT_SEC, 10),
+    cbsRegisDigitalLoanTimeoutMs: secondsToMs(process.env.CBS_REGIS_DIGITALLOAN_TIMEOUT_SEC, 20),
 };

@@ -28,8 +28,6 @@ function SelectPlanView(props) {
         inquiryFailedPlans,
         selectedPlans,
         isLoading,
-        isSuccessModalOpen,
-        successMessage,
         isWarnModalOpen,
         warnMessage,
         isIncomeInsufficientError
@@ -38,7 +36,6 @@ function SelectPlanView(props) {
     const {
         handlePlanSelect,
         handleAccept,
-        handleSuccessConfirm,
         handleCloseWarnModal,
         handleConfirmWarnModal,
         handleCloseIncomeModal,
@@ -238,16 +235,6 @@ function SelectPlanView(props) {
             </MKBox>
 
             {/* Modals & Loading */}
-            <ModalComponent
-                isOpen={isSuccessModalOpen}
-                onClose={handleSuccessConfirm}
-                onConfirm={handleSuccessConfirm}
-                variant="success"
-                title={successMessage || "บันทึกข้อมูลแผนสำเร็จ!"}
-                content="ระบบกำลังพาท่านไปยังหน้าสัญญา..."
-                confirmText="ดำเนินการต่อ"
-            />
-
             <ModalComponent
                 isOpen={isWarnModalOpen}
                 onClose={handleCloseWarnModal}

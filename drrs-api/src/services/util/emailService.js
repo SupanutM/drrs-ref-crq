@@ -13,6 +13,11 @@ const transporter = nodemailer.createTransport({
     tls: {
         rejectUnauthorized: false,
     },
+    // การส่งเมลอยู่ในลำดับขั้นของ request ยอมรับสัญญา (หลังส่ง CBS และสร้าง PDF) — ต้องมีเพดานเวลา
+    // ไม่งั้น SMTP ค้างจะทำให้ลูกค้ารอจน request หมดเวลา (ค่า default ของ nodemailer คือ 2 นาที)
+    connectionTimeout: 15000,
+    greetingTimeout: 15000,
+    socketTimeout: 30000,
 });
 
 async function triggerSendContractEmail(data) {
@@ -22,7 +27,7 @@ async function triggerSendContractEmail(data) {
         //  = เพิ่ม Disk IO และงานค้างโดยไม่จำเป็นต่อการวัดประสิทธิภาพแอป)
         if (require('../../config/env').loadTestMode) {
             logger.warn('[LOAD_TEST_MODE] ข้ามการส่งอีเมลสัญญา');
-            return { isSuccess: false, message: 'skipped in load test mode' };
+            return { isSuccess: false, skipped: true, message: 'skipped in load test mode' };
         }
 
         const {
@@ -32,21 +37,10 @@ async function triggerSendContractEmail(data) {
             pdfFilename, // The name for the attachment
             customerName,
             acceptTermCondDate,
-            loanTypeCode,
         } = data;
 
-        if (!email || !pdfBuffer || !pdfFilename || !customerName || !acceptTermCondDate || !loanTypeCode || !cid) {
+        if (!email || !pdfBuffer || !pdfFilename || !customerName || !acceptTermCondDate || !cid) {
             throw new Error("Missing required fields for email");
-        }
-
-        const PLAN_NAME_MAP = {
-            "1": "HAIRCUT",
-            "2": "LONGTERM(INSTALLMENT)",
-        };
-
-        const plan_name = PLAN_NAME_MAP[loanTypeCode];
-        if (!plan_name) {
-            throw new Error(`Unknown loan type code: ${loanTypeCode}`);
         }
 
         const templatePath = path.join(__dirname, '../../templates/email_contract.template.html');
@@ -70,7 +64,6 @@ async function triggerSendContractEmail(data) {
 
         let html = fs.readFileSync(templatePath, "utf-8");
         html = html.replace(/{{name}}/g, customerName);
-        html = html.replace(/{{plan_name}}/g, plan_name);
         html = html.replace(
             /{{accept_date}}/g,
             format(addYears(parse_accept_date, 543), "dd MMMM yyyy", { locale: th })
@@ -85,8 +78,6 @@ async function triggerSendContractEmail(data) {
             }
         ];
 
-        // logger.info(`Sending contract email (loanType: ${loanTypeCode})`);
-
         await transporter.sendMail({
             from: process.env.SMTP_FROM,
             to: email,
@@ -95,7 +86,6 @@ async function triggerSendContractEmail(data) {
             attachments,
         });
 
-        // logger.info(`Email sent successfully (loanType: ${loanTypeCode})`);
         return {
             isSuccess: true,
             message: "Email sent successfully",

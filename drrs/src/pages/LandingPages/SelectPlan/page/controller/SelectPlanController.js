@@ -2,7 +2,6 @@ import PropTypes from "prop-types";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { saveDebtRestructure } from "api/register";
 import { inquiryAccount } from "api/cbsRegister";
 import { logger } from "utils/logger";
 import SelectPlanView from "../view/SelectPlanView";
@@ -37,18 +36,11 @@ function SelectPlanController(props) {
     });
 
     const [isLoading, setIsLoading] = useState(false);
-    const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
-    const [successMessage, setSuccessMessage] = useState("");
-    const [contractTemplate, setContractTemplate] = useState(null);
     const [isWarnModalOpen, setIsWarnModalOpen] = useState(false);
     const [warnMessage, setWarnMessage] = useState("");
-    // แยกกรณี "รายได้ไม่พอ" (ต้องเปิด IncomeModal ให้กรอกรายได้เพิ่ม) ออกจาก error ทั่วไปอื่นๆ
-    // (เช่น "ระบบปิดให้บริการชั่วคราว") ที่กดปุ่มแล้วแค่ปิด modal เฉยๆ ไม่ควรพาไปกรอกรายได้
+    // แยกกรณี "รายได้ไม่พอ" (ต้องเปิด IncomeModal ให้กรอกรายได้เพิ่ม) ออกจาก warn อื่นๆ
+    // ที่กดปุ่มแล้วแค่ปิด modal เฉยๆ ไม่ควรพาไปกรอกรายได้
     const [isIncomeInsufficientError, setIsIncomeInsufficientError] = useState(false);
-    // true เฉพาะกรณี backend ตอบว่าระบบปิดให้บริการ (checkSystemOpenMiddleware, HTTP 503)
-    // ต้องโชว์ข้อความให้ user อ่านก่อน (ผ่าน modal เดียวกับ warnMessage) แล้วค่อย navigate ไป
-    // หน้า consent ตอนกดปิด — ไม่ navigate ทันทีแบบไม่มี delay ให้อ่านข้อความเลย
-    const [isSystemClosedError, setIsSystemClosedError] = useState(false);
     const [isIncomeModalOpen, setIsIncomeModalOpen] = useState(false);
 
     const handlePlanSelect = (accountNo, planNo) => {
@@ -152,19 +144,25 @@ function SelectPlanController(props) {
             return;
         }
 
-        proceedWithSave();
+        proceedToSummary();
     };
 
     const handleProceedIncomplete = () => {
         setIsIncompleteModalOpen(false);
-        proceedWithSave();
+        proceedToSummary();
     };
 
     const handleCloseIncompleteModal = () => {
         setIsIncompleteModalOpen(false);
     };
 
-    const proceedWithSave = async (overrideNetIncome = null) => {
+    /**
+     * ตรวจรายได้ฝั่ง client แล้วพาไปหน้า plan-summary พร้อมแผนที่เลือก
+     * ⚠️ หน้านี้ "ไม่บันทึกแผนลง DB แล้ว" — การบันทึกแผน (stepConfirmPlan) ย้ายไปทำที่ปุ่ม "ยอมรับ"
+     * ของหน้า plan-summary (backend /api/generate-contract เป็นคนบันทึกเป็นขั้นแรก และตรวจรายได้ซ้ำ
+     * จาก DB อีกชั้นอยู่แล้ว) — ส่งแผนที่จะบันทึกไปทาง state ชื่อ savePlanPayload
+     */
+    const proceedToSummary = (overrideNetIncome = null) => {
         const currentNetIncome = overrideNetIncome !== null ? overrideNetIncome : netIncome;
 
         const selectedAccountNos = Object.keys(selectedPlans);
@@ -242,104 +240,30 @@ function SelectPlanController(props) {
             return;
         }
 
-        try {
-            setIsLoading(true);
-
-            // API Payload - construct array of selected plans only for accounts that have a selection
-            const payload = accounts
-                .filter(acc => selectedPlans[acc.accountNo])
-                .map(acc => {
-                    const planNo = selectedPlans[acc.accountNo];
-                    const activePlan = acc.masterPlan?.find(p => p.planNo === planNo);
-                    return {
-                        cusTargetId: routerState?.targetInfo?.cusTargetId,
-                        accountNo: acc.accountNo,
-                        loantype: activePlan?.loanType || "LT",
-                        planNo: planNo,
-                        planDetail: activePlan?.loanType === "HC" ? {
-                            amount: activePlan?.details?.[0]?.paymentAmount || activePlan?.details?.[0]?.amount || 500
-                        } : {
-                            principal: activePlan?.details?.[0]?.principal || 10000,
-                            installmentAmount: activePlan?.details?.[0]?.paymentAmount || activePlan?.details?.[0]?.installmentAmount || 500,
-                            interest: activePlan?.details?.[0]?.interest || 2,
-                            installmentTerm: activePlan?.details?.[0]?.installmentTerms || activePlan?.details?.[0]?.installmentTerm || 20,
-                            installmentFrequency: activePlan?.details?.[0]?.installmentFrequency || 30
-                        },
-                    };
-                });
-
-            // Pass array payload if API supports it, or adapt here
-            const apiResponse = await saveDebtRestructure(payload);
-
-            if (apiResponse.success) {
-                setContractTemplate({
-                    conditionMonth: apiResponse.template.conditionMonth,
-                    conditionYear: apiResponse.template.conditionYear,
-                    items: apiResponse.template.items,
-                    birthDate: routerState?.targetInfo?.dateOfBirth || routerState?.targetInfo?.birthDate || '',
-                    dateOfBirth: routerState?.targetInfo?.dateOfBirth || routerState?.targetInfo?.birthDate || '',
-                    citizenId: routerState?.targetInfo?.citizenId || ''
-                });
-                setSuccessMessage("บันทึกข้อมูลชำระหนี้ และ แผนการปรับปรุงโครงสร้างหนี้สำเร็จ !");
-                setIsSuccessModalOpen(true);
-            } else {
-                const errorMsg = apiResponse?.message || "ไม่สามารถบันทึกข้อมูลได้ กรุณาลองใหม่อีกครั้ง";
-                setIsIncomeInsufficientError(errorMsg.includes("รายได้สุทธิไม่เพียงพอชำระหนี้"));
-                setWarnMessage(errorMsg);
-                setIsWarnModalOpen(true);
-            }
-        } catch (error) {
-            logger.error("Submit Plan Error:", error);
-            // backend (เช่น checkSystemOpenMiddleware ตอนปิดระบบ) ตอบ error กลับมาที่ key
-            // "status_message" ไม่ใช่ "message" — ถ้าอ่านผิด key จะเหลือ error.message ของ axios
-            // เอง (เช่น "Request failed with status code 503") ซึ่งไม่ใช่ข้อความจริงจาก backend
-            const errorMessage = error.response?.data?.status_message || error.response?.data?.message || error.message || "ระบบขัดข้อง ไม่สามารถบันทึกข้อมูลได้ในขณะนี้";
-
-            // ระบบปิดให้บริการ — โชว์ข้อความจริงจาก backend ใน modal ก่อน (เหมือนทุกจุดอื่น
-            // ที่เจอ 503) แล้วค่อย navigate ไปหน้า consent ตอนกดปิด ไม่ navigate ทันที
-            setIsSystemClosedError(error.response?.status === 503);
-
-            // Fallback: ดักจับ Error จาก Backend API แล้วนำมาจัด Format สวยงามบน Frontend
-            const isIncomeError = errorMessage.includes("รายได้สุทธิไม่เพียงพอชำระหนี้");
-            setIsIncomeInsufficientError(isIncomeError);
-
-            if (isIncomeError) {
-                // สกัดค่าตัวเลขจาก Error Message ของ Backend แทนการดึงผ่าน Object (เพราะ data อาจจะหายตอน Build)
-                const matchNetIncome = errorMessage.match(/รายได้สุทธิปัจจุบัน:\s*([\d,]+)/);
-                const matchMinAmount = errorMessage.match(/ต้องมียอดขั้นต่ำรวม:\s*([\d,]+)/);
-
-                const displayNetIncome = matchNetIncome ? matchNetIncome[1] : currentNetIncome.toLocaleString();
-                const displayMinAmount = matchMinAmount ? matchMinAmount[1] : totalMinAmount.toLocaleString();
-                const isOldInstallmentIncluded = errorMessage.includes("เคยลงทะเบียนผ่อนชำระ") && !isFirstTime;
-
-                const formattedWarnMsg = (
-                    <Box>
-                        <Box sx={{ fontSize: { xs: "16px", sm: "inherit" } }}>
-                            รายได้สุทธิไม่เพียงพอชำระหนี้<br />
-                            (รายได้สุทธิปัจจุบัน: {displayNetIncome} บาท / ต้องมียอดขั้นต่ำรวม: {displayMinAmount} บาท)<br />
-                            กรุณาระบุรายได้อื่นๆ เพื่อประกอบการพิจารณา หรือติดต่อสาขา
-                        </Box>
-                        {isOldInstallmentIncluded && (
-                            <Box sx={{ fontSize: { xs: "10px", sm: "12px" }, color: "#F44335", textAlign: "left", mt: 2 }}>
-                                *หมายเหตุ: โดยยอดขั้นต่ำนี้ได้รวมภาระจากบัญชีที่คุณเคยลงทะเบียนผ่อนชำระไว้ก่อนหน้านี้แล้ว 
-                            </Box>
-                        )}
-                    </Box>
-                );
-                setWarnMessage(formattedWarnMsg);
-            } else {
-                setWarnMessage(errorMessage);
-            }
-
-            setIsWarnModalOpen(true);
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    const handleSuccessConfirm = () => {
         setIsLoading(true);
-        setIsSuccessModalOpen(false);
+
+        // แผนที่จะให้ backend บันทึกตอนกดยอมรับ — ส่งเฉพาะบัญชีที่เลือกแผน (รูปแบบเดียวกับที่เคยส่ง /api/debt-restructure)
+        const savePlanPayload = accounts
+            .filter(acc => selectedPlans[acc.accountNo])
+            .map(acc => {
+                const planNo = selectedPlans[acc.accountNo];
+                const activePlan = acc.masterPlan?.find(p => p.planNo === planNo);
+                return {
+                    cusTargetId: routerState?.targetInfo?.cusTargetId,
+                    accountNo: acc.accountNo,
+                    loantype: activePlan?.loanType || "LT",
+                    planNo: planNo,
+                    planDetail: activePlan?.loanType === "HC" ? {
+                        amount: activePlan?.details?.[0]?.paymentAmount || activePlan?.details?.[0]?.amount || 500
+                    } : {
+                        principal: activePlan?.details?.[0]?.principal || 10000,
+                        installmentAmount: activePlan?.details?.[0]?.paymentAmount || activePlan?.details?.[0]?.installmentAmount || 500,
+                        interest: activePlan?.details?.[0]?.interest || 2,
+                        installmentTerm: activePlan?.details?.[0]?.installmentTerms || activePlan?.details?.[0]?.installmentTerm || 20,
+                        installmentFrequency: activePlan?.details?.[0]?.installmentFrequency || 30
+                    },
+                };
+            });
 
         // สร้างข้อมูลบัญชีที่เลือก สำหรับส่งไปหน้า PlanSummary
         const selectedAccountsData = accounts
@@ -362,6 +286,9 @@ function SelectPlanController(props) {
                     interest: detail.interest || acc.interest || "",
                     isHaircut: isHaircut,
                     paymentAmount: detail.paymentAmount || detail.amount || detail.installmentAmount || "",
+                    // จำนวนงวดของแผนผ่อนชำระ — ยังไม่บันทึกแผนลง DB ตอนเข้าหน้า plan-summary จึงต้องส่งมาจากตรงนี้
+                    // ให้ preview-contract-html ใช้ยิง CBS inquiry NEXTPLN1 ได้ (เดิมอ่านจากตารางที่บันทึกแล้ว)
+                    installmentTerms: isHaircut ? "" : (detail.installmentTerms || detail.installmentTerm || ""),
                     // ช่อง "ชำระภายในวันที่" ของแผน Haircut ใช้ expireDate (tbl_account_cus_target.expire_date)
                     // ตรงๆ เท่านั้น — ไม่ใช้ ScheduledNextDate จาก CBS แล้ว
                     expireDate: detail.expireDate || "",
@@ -371,35 +298,27 @@ function SelectPlanController(props) {
                 };
             });
 
-        setTimeout(() => {
-            navigate("/drrs/plan-summary", {
-                replace: true, // ป้องกันการกด Back กลับมาหน้า SelectPlan
-                state: {
-                    ...routerState,
-                    selectedPlans: selectedPlans,
-                    template: contractTemplate,
-                    targetInfo: routerState?.targetInfo,
-                    customerInfo: routerState?.customerInfo || routerState?.targetInfo,
-                    selectedAccounts: selectedAccountsData
-                }
-            });
-        }, 1000);
+        navigate("/drrs/plan-summary", {
+            replace: true, // ป้องกันการกด Back กลับมาหน้า SelectPlan
+            state: {
+                ...routerState,
+                selectedPlans: selectedPlans,
+                targetInfo: routerState?.targetInfo,
+                customerInfo: routerState?.customerInfo || routerState?.targetInfo,
+                selectedAccounts: selectedAccountsData,
+                savePlanPayload: savePlanPayload
+            }
+        });
     };
 
     const handleCloseWarnModal = () => {
         setIsWarnModalOpen(false);
         setWarnMessage("");
         setIsIncomeInsufficientError(false);
-        // ระบบปิดให้บริการ — ไม่ใช่ error ที่แก้แล้วลองซ้ำในหน้านี้ได้ พากลับไปหน้า consent เลย
-        // (หน้า consent เช็คสถานะระบบใหม่เอง แล้วโชว์แบนเนอร์ปิดปรับปรุงให้ถูกต้อง)
-        if (isSystemClosedError) {
-            setIsSystemClosedError(false);
-            navigate("/drrs/consent", { replace: true });
-        }
     };
 
     // ปุ่มยืนยันของ warn modal: เปิด IncomeModal เฉพาะกรณี "รายได้ไม่พอ" เท่านั้น
-    // error อื่นๆ (เช่น ระบบปิดให้บริการ) กดแล้วปิด modal เฉยๆ ไม่ควรพาไปกรอกรายได้
+    // warn อื่นๆ กดแล้วปิด modal เฉยๆ ไม่ควรพาไปกรอกรายได้
     const handleConfirmWarnModal = () => {
         handleCloseWarnModal();
         if (isIncomeInsufficientError) {
@@ -437,8 +356,6 @@ function SelectPlanController(props) {
         inquiryFailedPlans,
         selectedPlans,
         isLoading,
-        isSuccessModalOpen,
-        successMessage,
         isWarnModalOpen,
         warnMessage,
         isIncomeInsufficientError,
@@ -451,7 +368,6 @@ function SelectPlanController(props) {
     const handlers = {
         handlePlanSelect,
         handleAccept,
-        handleSuccessConfirm,
         handleCloseWarnModal,
         handleConfirmWarnModal,
         handleOpenIncomeModal,

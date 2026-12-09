@@ -125,14 +125,31 @@ export const saveDebtRestructure = async (payload) => {
   - บันทึกประวัติลง `tbl_system_log` (step `CBS_INQUIRY_ACCOUNT`) เฉพาะตอนยอมรับสัญญาจริงเท่านั้น
     (ไม่บันทึกถ้า `source` เป็น `select-plan`/`preview` — กันบันทึกซ้ำ)
 - **Register Digitalloan** (`registerDigitalLoanService.js`) — ลงทะเบียนแผนที่ลูกค้าเลือกกับ
-  CBS จริง ยิง **ครั้งเดียวตอนกดยอมรับสัญญา** ก่อนสร้าง PDF เสมอ
-  (`downloadAndEmailContractPdfController.js` STEP 1 ก่อน STEP 2 สร้าง PDF)
+  CBS จริง ยิง **ครั้งเดียวตอนกดยอมรับสัญญา** หลังบันทึกแผน และ**ก่อน**สร้าง PDF/ส่งเมล
+- **ลำดับขั้นตอนปุ่ม "ยอมรับ"** (`POST /api/generate-contract`, `downloadAndEmailContractPdfController.js`,
+  request เดียวทำครบ):
+  1. บันทึกแผน (`stepConfirmPlan`) — `services/debtRestructure/saveDebtRestructureService.js`
+     (หน้า select-plan **ไม่บันทึกแผนแล้ว** แค่ส่ง `savePlanPayload` ไปทาง router state → plan-summary
+     ส่งต่อใน body ชื่อ `plans`; `/api/debt-restructure` ยังอยู่แต่ใช้ service ตัวเดียวกัน)
+  2. ส่ง CBS (`stepSendToCbs`) — inquiry ข้อมูลบัญชีก่อน แล้ว Register ทีละบัญชี
+  3. สร้าง PDF — **เฉพาะบัญชีที่ CBS รับ (`SUCCESS`)** เก็บไฟล์ลง `tbl_contract_file` (พร้อม `cbs_status` รายบัญชี)
+  4. ส่งอีเมล (`stepSendMail`) — ไม่มีอีเมลลูกค้า = ข้าม (`SKIPPED`); มีอีเมลแต่ส่งไม่สำเร็จ = `FAILED`
+     + audit `SEND_MAIL_FAIL` ทั้งสองกรณี flow เดินต่อ และหน้าเว็บโชว์ข้อความให้ดาวน์โหลดเอกสาร/ติดต่อสาขา
+     ค่า `tbl_settings_step.step_send_mail`: `""`/`"0"` ยังไม่ถึงขั้นนี้, `"1"` ส่งสำเร็จ,
+     `"2"` ส่งไม่สำเร็จ, `"3"` ไม่มีอีเมล
+  5. ตอบไฟล์ (base64) ให้หน้าเว็บดาวน์โหลด
+  - response แนบ `steps: { savePlan, sendToCbs, generatePdf, sendEmail }` ทุกกรณี
+    แต่ละตัว `{ status: SUCCESS|PARTIAL|FAILED|SKIPPED|NOT_RUN, message }` — frontend โชว์ใน modal
+    ผ่าน `PlanSummary/page/view/ContractStepStatus.js`
   - CBS อาจตอบ HTTP 200 แต่ `Status: "REJECT"` ในตัว body — **ต้องเช็ค `Status` เสมอ**
     ไม่ใช่แค่เช็คว่า request สำเร็จ
-  - ถ้าบางบัญชีถูก reject: PDF จะสร้างเฉพาะบัญชีที่ CBS ตอบ `SUCCESS` (`successAccounts`)
-    ไม่ตั้ง `stepSendToCbs` ให้บัญชีที่ reject (กลับมาเลือกแผนใหม่ได้) และตอบ
+  - ถ้าบางบัญชีถูก reject: ไม่ตั้ง `stepSendToCbs` ให้บัญชีที่ reject ไม่ใส่ใน PDF/อีเมล และตอบ
     `hasPartialFailure: true` + `rejectedAccounts` ให้ frontend เตือนก่อนดาวน์โหลด
-  - ถ้า**ทุกบัญชี**ถูก reject: ไม่สร้าง PDF/ไม่ส่งเมลเลย ตอบ `success: false`
+  - ถ้า**ทุกบัญชี**ถูก reject: ไม่สร้าง PDF/ไม่ส่งเมล ตอบ `success: false` (frontend สั่งยกเลิกแผน)
+  - **CBS รับแล้วแต่สร้าง PDF พัง** (ตอบ 500): กดยอมรับซ้ำได้ — service บันทึกแผนรับ `allowRegistered: true`
+    ข้ามบัญชีที่ `stepSendToCbs = "1"` ให้ (ผลลัพธ์ `status: "registered"`) และ controller ไม่ยิง CBS ซ้ำให้บัญชีเหล่านั้น
+    แต่สร้างไฟล์สัญญา/ส่งเมลใหม่ (ลูกค้าอาจได้เมลซ้ำ 1 ฉบับ) และ `cancel-plan` จะข้ามบัญชีที่ `stepSendToCbs = "1"`
+    เสมอ (กันยกเลิกแผนฝั่ง DRRS ทั้งที่ CBS ลงทะเบียนแล้ว)
 - endpoint ฝั่ง frontend เรียกผ่าน `api/cbsRegister.js` (`inquiryAccount()`)
   → `POST /api/cbsregister/inquiry-account`
 - ทั้งสอง service ขอ Bearer token จาก SSO ก่อนทุกครั้ง (`getAccessTokenService.js`)

@@ -41,6 +41,8 @@ const requestNewToken = async () => {
 
         const response = await axios.post(env.getAccessTokenUrl, body, {
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            // เพดานเวลา (GET_ACCESS_TOKEN_TIMEOUT_SEC) — ไม่ตั้งแล้ว SSO ค้างจะทำให้ทุก request ที่ต้องใช้ token รอไม่จบ
+            timeout: env.getAccessTokenTimeoutMs,
         });
 
         const { access_token, expires_in } = response.data || {};

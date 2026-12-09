@@ -11,9 +11,11 @@ const logger = baseLogger.child({ context: 'contractHelper' });
 const augmentAccountsWithDbData = async (accounts) => {
     for (let acc of accounts) {
         if (acc.isHaircut) {
+            // status '1' = แผนที่ยัง active เท่านั้น — แผนที่ยกเลิกแล้ว (status '0') ยังอยู่ในตาราง
+            // หน้า plan-summary เปิดพรีวิวก่อนบันทึกแผน ถ้าไม่กรองจะเห็นยอดจากแถวเก่าที่ยกเลิกไปแล้ว
             const resDb = await AppDataSource.getRepository(tblAccountHairCut).find({
                 select: { amount: true },
-                where: { accountNo: acc.accountNo },
+                where: { accountNo: acc.accountNo, status: '1' },
                 order: { createdDate: "DESC" },
                 take: 1
             });
@@ -39,7 +41,7 @@ const augmentAccountsWithDbData = async (accounts) => {
         } else {
             const resDb = await AppDataSource.getRepository(tblAccountInstallment).find({
                 select: { installmentAmount: true, installmentTerm: true },
-                where: { accountNo: acc.accountNo },
+                where: { accountNo: acc.accountNo, status: '1' },
                 order: { createdDate: "DESC" },
                 take: 1
             });

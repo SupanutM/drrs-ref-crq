@@ -36,7 +36,8 @@ const partialMatch = (value) => ILike(`%${escapeLike(value)}%`);
  * รอบนั้นลูกค้ายื่นบัญชีอะไรมาบ้าง — ดู downloadAndEmailContractPdfController.js ที่ส่ง
  * accounts: [...successAccounts, ...rejectedAccountsForDb] เข้า saveContractFileService
  *
- * แต่ไฟล์ PDF สร้างจาก successAccounts เท่านั้น ("บัญชีที่ CBS ปฏิเสธจะไม่ถูกใส่ในสัญญา")
+ * ลำดับขั้นตอนตอนกดยอมรับคือ บันทึกแผน -> ส่ง CBS -> สร้าง PDF -> ส่งเมล
+ * ไฟล์ PDF สร้างจากบัญชีที่ CBS รับ (cbs_status = "SUCCESS") เท่านั้น ("บัญชีที่ CBS ปฏิเสธจะไม่ถูกใส่ในสัญญา")
  * ถ้าไม่ส่งสถานะนี้ออกไป admin จะค้นเลขบัญชีที่ถูกปฏิเสธแล้วเจอสัญญา กดดาวน์โหลด
  * แต่ในไฟล์ไม่มีบัญชีนั้น — เข้าใจผิดได้ง่ายและเป็นเรื่องเงิน จึงต้องแยกให้เห็นชัด
  *

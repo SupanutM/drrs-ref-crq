@@ -82,7 +82,7 @@ const registerDigitalLoanService = async ({ accountNo, isHaircut, paymentAmount,
         // log payload ที่ยิงไปจริง (ไม่มีข้อมูลอ่อนไหวส่วนบุคคล มีแค่เลขบัญชี/แผน/ยอดเงิน) — ช่วย debug 400 Bad Request
         logger.info(`[CBS Register Digitalloan] payload ที่ส่งไป: ${JSON.stringify(body)}`);
 
-        const response = await axios.post(env.cbsRegisDigitalLoanUrl, body, { headers });
+        const response = await axios.post(env.cbsRegisDigitalLoanUrl, body, { headers, timeout: env.cbsRegisDigitalLoanTimeoutMs });
 
         // เก็บ response ดิบที่ CBS ตอบกลับมาไว้ใน log เสมอ (ทั้งเคส SUCCESS/REJECT)
         // ไว้ตรวจสอบย้อนหลังได้ว่า CBS ตอบอะไรมาจริงๆ ต่อ 1 คำขอ (มี TimeStamp/Status/Desc ตาม spec)
@@ -111,6 +111,16 @@ const registerDigitalLoanService = async ({ accountNo, isHaircut, paymentAmount,
                 message: 'ไม่สามารถลงทะเบียนแผนปรับโครงสร้างหนี้กับ CBS ได้',
                 status: error.response.status,
                 error: error.response.data,
+            };
+        }
+        // axios ตัดการเรียกเมื่อเกิน timeout (code ECONNABORTED, หรือ ETIMEDOUT จาก socket)
+        // ⚠️ ผลฝั่ง CBS ไม่แน่นอน: CBS อาจประมวลผลสำเร็จไปแล้วแต่ตอบช้า — ถ้ากดยอมรับซ้ำ CBS จะตอบ
+        // "Account ready in plan" (REJECT) ทั้งที่ลงทะเบียนสำเร็จแล้ว จึงต้อง log ให้เจ้าหน้าที่ตรวจย้อนหลังได้
+        if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+            logger.error(`[CBS Register Digitalloan] TIMEOUT (account_no: ${accountNo}): ${error.message} — ไม่ทราบผลฝั่ง CBS อาจลงทะเบียนสำเร็จแล้ว ต้องตรวจสอบกับ CBS`);
+            return {
+                success: false,
+                message: 'ระบบ CBS ตอบกลับช้าเกินกำหนด กรุณาติดต่อสาขา หรือ MyMo Call Center 1143',
             };
         }
         logger.error(`[CBS Register Digitalloan] เรียก API ไม่สำเร็จ (account_no: ${accountNo}): ${error.message}`);

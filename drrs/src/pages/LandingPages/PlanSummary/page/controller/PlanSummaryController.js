@@ -33,7 +33,8 @@ function PlanSummaryController({ routerState }) {
     const [htmlLoadError, setHtmlLoadError] = useState("");
 
     // ดึงข้อมูลที่ส่งมาจากหน้า SelectPlan
-    const { targetInfo, customerInfo, selectedAccounts } = routerState || {};
+    // savePlanPayload = แผนที่จะให้ backend บันทึกตอนกด "ยอมรับ" (หน้า SelectPlan ไม่บันทึกแล้ว)
+    const { targetInfo, customerInfo, selectedAccounts, savePlanPayload } = routerState || {};
 
     useEffect(() => {
         const fetchHtml = async () => {
@@ -67,6 +68,12 @@ function PlanSummaryController({ routerState }) {
         fetchHtml();
     }, [customerInfo, targetInfo, selectedAccounts]);
 
+    // กลับหน้า consent โดยไม่เรียก cancel API — ใช้ตอนบันทึกแผนไม่ผ่าน (ยังไม่มีแผนที่ต้องยกเลิก
+    // ถ้ามีแผนค้างบางบัญชี ระบบจะล้างให้เองตอนลูกค้ายืนยันตัวตนเข้ามาใหม่ ดู verifyController)
+    const handleBackToConsent = () => {
+        navigate("/drrs/consent", { replace: true });
+    };
+
     const handleSubmit = async () => {
         // ผู้ใช้กด "ตกลง" ใน modal แจ้งสำเร็จแล้ว จึงพากลับหน้าเริ่มต้นทันที
         // (เดิมหน่วง 2 วิ แล้วเด้งเองเงียบๆ ผู้ใช้ไม่รู้ว่าสำเร็จ — ตอนนี้มี modal แจ้งแทน)
@@ -87,7 +94,8 @@ function PlanSummaryController({ routerState }) {
         htmlLoadError,
         targetInfo,
         customerInfo,
-        selectedAccounts: selectedAccounts || []
+        selectedAccounts: selectedAccounts || [],
+        savePlanPayload: savePlanPayload || []
     };
 
     const handleCancel = async () => {
@@ -109,6 +117,7 @@ function PlanSummaryController({ routerState }) {
     const handlers = {
         handleSubmit,
         handleCancel,
+        handleBackToConsent,
         handleCloseHtmlLoadError
     };
 

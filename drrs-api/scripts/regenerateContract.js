@@ -207,7 +207,6 @@ const sendEmail = async ({ customerInfo, downloadBuffer, fileName, acceptDate, a
         pdfFilename: fileName,
         customerName: `${customerInfo.firstName || ''} ${customerInfo.lastName || ''}`.trim(),
         acceptTermCondDate: format(acceptDate, 'yyyyMMdd'),
-        loanTypeCode: accounts[0]?.planNo || '1',
     });
 
     const accountNos = accounts.map((a) => a.accountNo);
