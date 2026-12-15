@@ -1,0 +1,8 @@
+{
+  "title": "รหัสผ่านสำหรับเปิดไฟล์",
+  "formatPrefix": "วันเดือนปีเกิดของท่าน ในรูปแบบ",
+  "formatValue": "DDMMYYYY",
+  "formatSuffix": "(ปี พ.ศ.)",
+  "examplePrefix": "เช่น เกิดวันที่ 5 มกราคม 2513 รหัสคือ",
+  "exampleValue": "05012513"
+}
