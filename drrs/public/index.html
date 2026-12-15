@@ -24,15 +24,14 @@ Software.
   <link rel="apple-touch-icon" sizes="76x76" href="%PUBLIC_URL%/favicon.ico" />
   <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
   <title>DRRS By GSB</title>
-  <link rel="stylesheet"
-    href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700,900|Roboto+Slab:400,700" />
-  <link
-    href="https://fonts.googleapis.com/css?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Two+Tone|Material+Icons+Round|Material+Icons+Sharp"
-    rel="stylesheet" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700,900|Roboto+Slab:400,700" />
+  <link href="https://fonts.googleapis.com/css?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Two+Tone|Material+Icons+Round|Material+Icons+Sharp" rel="stylesheet" />
 
   <!-- Nepcha Analytics (nepcha.com) -->
   <!-- Nepcha is a easy-to-use web analytics. No cookies and fully compliant with GDPR, CCPA and PECR. -->
-  <script defer data-site="YOUR_DOMAIN_HERE" src="https://api.nepcha.com/js/nepcha-analytics.js"></script>
+  <!-- ปิดไว้: ตัวนี้มาจากเทมเพลต Material Kit (data-site ยังเป็น YOUR_DOMAIN_HERE) และส่งข้อมูลการเข้าใช้งานไปเซิร์ฟเวอร์ภายนอก
+       ไม่เหมาะกับระบบของสถาบันการเงิน — ถ้าจะเปิดใช้ ต้องใส่โดเมนจริงและขออนุมัติก่อน -->
+  <!-- <script defer data-site="YOUR_DOMAIN_HERE" src="https://api.nepcha.com/js/nepcha-analytics.js"></script> -->
 
   <!-- Runtime Config — แก้ไขได้บน server โดยไม่ต้อง rebuild -->
   <script src="%PUBLIC_URL%/config.js"></script>
