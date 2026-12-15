@@ -14,7 +14,7 @@ function ModalComponent(props) {
     const {
         isOpen, onClose, onConfirm, title, content,
         confirmColor, isConfirmDisabled, confirmText, hideCancel,
-        variant, cancelText, cancelColor, buttonDirection, showActions
+        variant, cancelText, cancelColor, buttonDirection, showActions, paperSx
     } = props;
 
     // ฟังก์ชันจัดการหน้าตา Modal ตามประเภท
@@ -71,7 +71,14 @@ function ModalComponent(props) {
     const isColumn = buttonDirection === "column";
 
     return (
-        <Dialog open={isOpen} onClose={onClose || (() => {})} fullWidth maxWidth="xs">
+        // paperSx (ไม่บังคับ) = ปรับกรอบ modal เฉพาะจุด เช่น มุมโค้ง — ไม่ส่งมา = หน้าตาเดิมทุกหน้า
+        <Dialog
+            open={isOpen}
+            onClose={onClose || (() => {})}
+            fullWidth
+            maxWidth="xs"
+            PaperProps={paperSx ? { sx: paperSx } : undefined}
+        >
             
             {variant === "confirm" && title && (
                 <DialogTitle>
@@ -140,7 +147,8 @@ ModalComponent.propTypes = {
     cancelText: PropTypes.string,
     cancelColor: PropTypes.string,
     hideCancel: PropTypes.bool,
-    buttonDirection: PropTypes.oneOf(["row", "column"])
+    buttonDirection: PropTypes.oneOf(["row", "column"]),
+    paperSx: PropTypes.object
 };
 
 export default ModalComponent;

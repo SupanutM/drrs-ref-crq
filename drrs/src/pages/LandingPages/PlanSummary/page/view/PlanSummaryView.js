@@ -17,8 +17,11 @@ import MKTypography from "components/MKTypography";
 import MKButton from "components/MKButton";
 import LoadingComponent from "components/Loading/LoadingComponent";
 import ModalComponent from "components/Dialog/DialogComponent";
-import DownloadResultContent from "./DownloadResultContent";
-import ErrorResultContent from "./ErrorResultContent";
+// [OLD v1] modal ผลลัพธ์แบบเก่า — ถูกแทนที่ด้วย RegistrationResultContent (ดูด้านล่าง)
+// import DownloadResultContent from "./DownloadResultContent";
+// import ErrorResultContent from "./ErrorResultContent";
+// [NEW v2] modal ผลลงทะเบียนตามรูปอ้างอิง 3 กรณี (สำเร็จทุกบัญชี / ไม่สำเร็จทุกบัญชี / สำเร็จบางบัญชี)
+import RegistrationResultContent from "./RegistrationResultContent";
 
 
 function PlanSummaryView(props) {
@@ -29,9 +32,8 @@ function PlanSummaryView(props) {
     const [isDownloaded, setIsDownloaded] = useState(false);
     const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
     const [downloadError, setDownloadError] = useState("");
-    // รายการบัญชีที่ CBS ปฏิเสธ (กรณีปฏิเสธทุกบัญชี) — โชว์ใน modal ผิดพลาดแบบแบ่งเป็นข้อๆ
-    // แทนการต่อข้อความทุกบัญชีเป็นประโยคเดียว: [{ accountNo, message }]
-    const [downloadErrorItems, setDownloadErrorItems] = useState([]);
+    // [OLD v1] รายการบัญชีที่ CBS ปฏิเสธ — เคยโชว์ใน modal ผิดพลาดแบบเก่า (ตอนนี้ใช้ registrationResult แทน)
+    // const [downloadErrorItems, setDownloadErrorItems] = useState([]);
     // true เฉพาะกรณี "ทุกบัญชีถูก CBS ปฏิเสธ" (ไม่มีสัญญาให้ดาวน์โหลดเลย ไม่มีอะไรถูกบันทึกจริงที่ backend)
     // ใช้แยกจาก error อื่น (เช่น network fail ตอนแปลง blob หลัง backend บันทึกสำเร็จแล้ว) ที่ไม่ควร
     // ยกเลิกแผนซ้ำ — กรณีนี้เท่านั้นที่กดปิด modal แล้วต้องออกไปหน้า consent เลย (แผนไม่สมบูรณ์)
@@ -39,23 +41,27 @@ function PlanSummaryView(props) {
     // true เมื่อ "บันทึกแผน" (ขั้นแรกของปุ่มยอมรับ) ไม่ผ่านเงื่อนไข เช่น รายได้ไม่พอ/แผนหมดอายุ — ลองซ้ำไม่ได้
     // ปิด modal แล้วพากลับหน้า consent (ไม่เรียก cancel API เพราะไม่มีแผนที่บันทึกสำเร็จให้ยกเลิก)
     const [isSaveFailed, setIsSaveFailed] = useState(false);
-    // สถานะแต่ละขั้นตอน (บันทึกแผน -> สร้าง PDF -> ส่งอีเมล -> ส่ง CBS) ที่ backend ส่งกลับมา
-    // เก็บไว้โชว์ใน modal ผลลัพธ์ (สำเร็จ/ล้มเหลว/บางบัญชีไม่สำเร็จ) ให้ผู้ใช้เห็นว่าทำถึงขั้นไหนแล้ว
-    const [stepStatuses, setStepStatuses] = useState(null);
-    // true เมื่อลูกค้ามีอีเมลแต่ backend ส่งไม่สำเร็จ — ใช้โชว์ข้อความแจ้งใน modal ดาวน์โหลดสัญญา
-    const [isEmailFailed, setIsEmailFailed] = useState(false);
+    // [OLD v1] สถานะแต่ละขั้นตอนที่ backend ส่งมา เคยเก็บไว้โชว์เป็นการ์ดสถานะ 2 แถวใน modal เก่า
+    // (modal ใหม่ไม่มีการ์ดนี้ — อ่าน steps.sendEmail จากผลตอบกลับตรงๆ ใน handleDownloadAndSubmit)
+    // const [stepStatuses, setStepStatuses] = useState(null);
+    // [OLD v1] true เมื่อลูกค้ามีอีเมลแต่ส่งไม่สำเร็จ — เคยแยกเป็น state ต่างหาก (ตอนนี้อยู่ใน registrationResult.emailFailed)
+    // const [isEmailFailed, setIsEmailFailed] = useState(false);
     // true เฉพาะกรณี backend ตอบว่าระบบปิดให้บริการ (checkSystemOpenMiddleware, HTTP 503)
     // ไม่ใช่ error ที่แก้แล้วลองซ้ำในหน้านี้ได้ ปิด modal แล้วต้องพากลับไปหน้า consent เหมือนกัน
     // กับกรณี isCbsFullReject (ใช้ handleCancel เส้นเดียวกัน — เรียก cancel API แล้ว navigate
     // ไปหน้า consent ใน finally เสมอ ต่อให้ cancel API จะ 503 ซ้ำก็ไม่กระทบ เพราะ catch เงียบไว้)
     const [isSystemClosedError, setIsSystemClosedError] = useState(false);
-    // เก็บบัญชีที่ CBS ปฏิเสธ (Status: "REJECT") — ใช้แจ้งเตือนลูกค้าก่อนดำเนินการดาวน์โหลดต่อ
-    // (backend สร้าง PDF ให้เฉพาะบัญชีที่สำเร็จ ไม่ได้บล็อกทั้ง batch)
-    const [rejectedAccounts, setRejectedAccounts] = useState([]);
-    // modal "ดาวน์โหลดสัญญา" ตัวเดียว — เปิดหลัง backend ทำครบทุกขั้นแล้ว (บันทึกแผน -> ส่ง CBS -> สร้าง PDF
-    // -> ส่งอีเมล) โชว์ผล CBS/อีเมล (สำเร็จ/เตือน) พร้อมปุ่ม "ดาวน์โหลด" ให้ผู้ใช้กดเอง
-    const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
-    // เก็บผลลัพธ์ (ไฟล์ base64) ไว้ชั่วคราว รอผู้ใช้กดปุ่ม "ดาวน์โหลด" ใน modal
+    // [OLD v1] บัญชีที่ CBS ปฏิเสธ + flag เปิด modal ดาวน์โหลดแบบเก่า — แทนที่ด้วย registrationResult/isResultModalOpen
+    // const [rejectedAccounts, setRejectedAccounts] = useState([]);
+    // const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
+
+    // [NEW v2] ผลลงทะเบียนสำหรับ modal ใหม่ (เปิดหลัง backend ทำครบทุกขั้นแล้ว: บันทึกแผน -> ส่ง CBS -> สร้าง PDF -> ส่งอีเมล)
+    //   successAccountNos : เลขบัญชีที่ CBS รับลงทะเบียนสำเร็จ (อยู่ในสัญญา)
+    //   failedAccounts    : บัญชีที่ไม่สำเร็จ [{ accountNo }] (แสดงเฉพาะเลขบัญชี ไม่แสดงเหตุผลจาก CBS — เหตุผลอยู่ใน log ฝั่ง backend)
+    //   emailFailed       : true เมื่อลูกค้ามีอีเมลแต่ส่งไม่สำเร็จ (ไม่มีอีเมล = false ไม่ต้องเตือน)
+    const [registrationResult, setRegistrationResult] = useState(null);
+    const [isResultModalOpen, setIsResultModalOpen] = useState(false);
+    // เก็บผลลัพธ์ (ไฟล์ base64) ไว้ชั่วคราว รอผู้ใช้กดปุ่ม "ดาวน์โหลดสัญญา" ใน modal
     const [pendingDownloadResult, setPendingDownloadResult] = useState(null);
     // URL ของสัญญาจริงที่ backend สร้างมา (base64 -> blob) ใช้ทั้งโชว์บนจอและดาวน์โหลด
     // เดิมจอโชว์ไฟล์ตัวอย่างคงที่ contract_522_2569.pdf ซึ่งไม่ใช่ของลูกค้า
@@ -117,7 +123,7 @@ function PlanSummaryView(props) {
     // ปิด modal error แล้วเลือกทางไปต่อตามชนิดของข้อผิดพลาด
     const handleCloseDownloadError = () => {
         setDownloadError("");
-        setDownloadErrorItems([]);
+        // [OLD v1] setDownloadErrorItems([]);
         if (isSaveFailed) {
             // บันทึกแผนไม่ผ่านเงื่อนไข ลองซ้ำไม่ได้ — กลับไปเริ่มใหม่ที่ consent (ไม่มีแผนให้ยกเลิก)
             handleBackToConsent();
@@ -130,9 +136,10 @@ function PlanSummaryView(props) {
 
     const handleDownloadAndSubmit = async () => {
         setIsDownloading(true);
-        setStepStatuses(null);
-        setIsEmailFailed(false);
-        setDownloadErrorItems([]);
+        // [OLD v1] setStepStatuses(null);
+        // [OLD v1] setIsEmailFailed(false);
+        // [OLD v1] setDownloadErrorItems([]);
+        setRegistrationResult(null);
         try {
             const customer = customerInfo || targetInfo || {};
 
@@ -156,12 +163,13 @@ function PlanSummaryView(props) {
 
             const {
                 success, base64, base64Preview, base64Download, fileName, message,
-                hasPartialFailure, rejectedAccounts: rejectedFromApi, steps
+                // [NEW v2] เพิ่ม successAccountNos (เลขบัญชีที่ CBS รับ) ไว้โชว์ในกล่อง "สำเร็จ N บัญชี"
+                hasPartialFailure, rejectedAccounts: rejectedFromApi, successAccountNos, steps
             } = response || {};
             const previewB64 = base64Preview || base64;
             const downloadB64 = base64Download || base64;
 
-            if (steps) setStepStatuses(steps);
+            // [OLD v1] if (steps) setStepStatuses(steps);
 
             // บันทึกแผนไม่ผ่านเงื่อนไข (เช่น รายได้ไม่พอ) — ยังไม่ได้ทำขั้นอื่นเลย ไม่มีอะไรให้ยกเลิก
             if (!success && !downloadB64 && steps?.savePlan?.status === "FAILED") {
@@ -172,23 +180,34 @@ function PlanSummaryView(props) {
             // ทุกบัญชีถูก CBS ปฏิเสธ (หรือไม่พบบัญชีใน CBS) — ไม่มีไฟล์สัญญาให้ดาวน์โหลดเลย
             // ใช้ข้อความรูปแบบเดียวกับ modal partial-fail (ต่อบัญชี) แทนข้อความรวมจาก backend
             if (!success && !downloadB64) {
-                // ใช้ message จาก backend ตรงตามบัญชี (สะท้อนสาเหตุจริงจาก CBS เช่น
-                // "Account ready in plan..." ถ้าเคยลงทะเบียนสำเร็จไปแล้ว) — เดิม hardcode
-                // ข้อความ "ไม่พบข้อมูลบัญชี" ทับทุกกรณี ทำให้ error ที่แสดงไม่ตรงกับสาเหตุจริง
-                const perAccountItems = (rejectedFromApi || [])
+                // [OLD v1] เดิม throw error แล้วโชว์ใน modal ผิดพลาดแบบเก่า (มีเหตุผลจาก CBS ต่อบัญชี)
+                // const perAccountItems = (rejectedFromApi || [])
+                //     .filter((r) => r.accountNo)
+                //     .map((r) => ({ accountNo: r.accountNo, message: r.message || "ไม่สามารถลงทะเบียนได้" }));
+                // setIsCbsFullReject(true);
+                // setDownloadErrorItems(perAccountItems);
+                // throw new Error(
+                //     perAccountItems.length > 0
+                //         // ? "ไม่สามารถลงทะเบียนปรับปรุงโครงสร้างหนี้ได้ กรุณาติดต่อสาขา หรือ MyMo Call Center 1143"
+                //         ? "ไม่สามารถลงทะเบียนปรับปรุงโครงสร้างหนี้ได้ กรุณาติดต่อสาขา หรือ GSB Contact Center 1115"
+                //         : (message || "ไม่สามารถลงทะเบียนปรับปรุงโครงสร้างหนี้ได้ กรุณาลองใหม่อีกครั้ง")
+                // );
+
+                // [NEW v2] ไม่สำเร็จทุกบัญชี — เปิด modal ผลลงทะเบียนโดยตรง (ไม่ throw) โชว์เฉพาะเลขบัญชี
+                // ปุ่ม "ปิด" = ยกเลิกแผนแล้วกลับหน้า consent (handleResultClose) เพราะไม่มีสัญญาให้ทำต่อ
+                const failedList = (rejectedFromApi || [])
                     .filter((r) => r.accountNo)
-                    .map((r) => ({ accountNo: r.accountNo, message: r.message || "ไม่สามารถลงทะเบียนได้" }));
-                // ทุกบัญชีถูก CBS ปฏิเสธ — แผนที่บันทึกไว้ไม่มีทางไปต่อ (ไม่มีสัญญาเลย) ต้องพากลับ
-                // ไปเริ่มใหม่ที่ consent ตอนผู้ใช้ปิด modal นี้ ไม่ใช่ปล่อยให้ค้างอยู่หน้านี้
+                    .map((r) => ({ accountNo: r.accountNo }));
+                if (failedList.length > 0) {
+                    setPendingDownloadResult(null);
+                    setRegistrationResult({ successAccountNos: [], failedAccounts: failedList, emailFailed: false });
+                    setIsDownloading(false);
+                    setIsResultModalOpen(true);
+                    return;
+                }
+                // ไม่มีรายการบัญชีมาให้โชว์ — ใช้ modal ผิดพลาดมาตรฐาน และยังต้องยกเลิกแผนตอนปิด เหมือนเดิม
                 setIsCbsFullReject(true);
-                // แยกเป็นรายการ (modal โชว์เป็นข้อๆ) ไม่ต่อเป็นสตริงเดียวแล้ว — ข้อความหลักเหลือบรรทัดเดียว
-                setDownloadErrorItems(perAccountItems);
-                throw new Error(
-                    perAccountItems.length > 0
-                        // ? "ไม่สามารถลงทะเบียนปรับปรุงโครงสร้างหนี้ได้ กรุณาติดต่อสาขา หรือ MyMo Call Center 1143"
-                        ? "ไม่สามารถลงทะเบียนปรับปรุงโครงสร้างหนี้ได้ กรุณาติดต่อสาขา หรือ GSB Contact Center 1115"
-                        : (message || "ไม่สามารถลงทะเบียนปรับปรุงโครงสร้างหนี้ได้ กรุณาลองใหม่อีกครั้ง")
-                );
+                throw new Error(message || "ไม่สามารถลงทะเบียนปรับปรุงโครงสร้างหนี้ได้ กรุณาลองใหม่อีกครั้ง");
             }
             if (!downloadB64) {
                 throw new Error(message || "เซิร์ฟเวอร์ไม่ได้ส่งไฟล์สัญญากลับมา");
@@ -208,11 +227,26 @@ function PlanSummaryView(props) {
             const emailFailed = steps?.sendEmail?.status === "FAILED";
             const hasRejected = hasPartialFailure && rejectedFromApi?.length > 0;
 
-            // modal เดียวโชว์ผลทุกกรณี (สำเร็จหมด / บางบัญชีถูก CBS ปฏิเสธ / ส่งอีเมลไม่สำเร็จ) พร้อมปุ่ม "ดาวน์โหลด"
-            setRejectedAccounts(hasRejected ? rejectedFromApi : []);
-            setIsEmailFailed(emailFailed);
+            // [OLD v1]
+            // setRejectedAccounts(hasRejected ? rejectedFromApi : []);
+            // setIsEmailFailed(emailFailed);
+            // setIsDownloading(false);
+            // setIsDownloadModalOpen(true);
+
+            // [NEW v2] modal เดียวโชว์ผลทั้งกรณีสำเร็จทุกบัญชี และสำเร็จบางบัญชี พร้อมปุ่ม "ดาวน์โหลดสัญญา"
+            const failedList = hasRejected
+                ? rejectedFromApi.filter((r) => r.accountNo).map((r) => ({ accountNo: r.accountNo }))
+                : [];
+            const failedNos = failedList.map((f) => f.accountNo);
+            // backend ส่ง successAccountNos มาอยู่แล้ว — ถ้าไม่มี (backend เวอร์ชันเก่า) คำนวณจากบัญชีที่เลือกหักบัญชีที่ไม่สำเร็จ
+            const successList = Array.isArray(successAccountNos) && successAccountNos.length > 0
+                ? successAccountNos
+                : (selectedAccounts || []).map((a) => a.accountNo).filter((no) => !failedNos.includes(no));
+            // emailFailed = backend ตั้ง steps.sendEmail.status === "FAILED" (ลูกค้า "มีอีเมล" แต่ส่งไม่สำเร็จ)
+            // กรณีไม่มีอีเมล (SKIPPED) และส่งสำเร็จ ไม่ต้องแจ้งอะไรใน modal
+            setRegistrationResult({ successAccountNos: successList, failedAccounts: failedList, emailFailed });
             setIsDownloading(false);
-            setIsDownloadModalOpen(true);
+            setIsResultModalOpen(true);
         } catch (error) {
             // เดิมโค้ดแค่ console.error แล้วเรียก handleSubmit() ต่อทุกกรณี
             // (เพราะ handleSubmit อยู่นอก try/catch) ผลคือถ้าสร้างสัญญาไม่สำเร็จ
@@ -220,8 +254,8 @@ function PlanSummaryView(props) {
             // ผู้ใช้จะเข้าใจว่ายังไม่เสร็จแล้วกดซ้ำ
             logger.error("สร้างไฟล์สัญญาไม่สำเร็จ", error);
             setIsDownloading(false);
-            // backend แนบสถานะแต่ละขั้นมากับ error 5xx ด้วย — โชว์ให้ผู้ใช้เห็นว่าทำถึงขั้นไหนแล้ว
-            if (error.response?.data?.steps) setStepStatuses(error.response.data.steps);
+            // [OLD v1] backend แนบสถานะแต่ละขั้นมากับ error 5xx ด้วย — เคยโชว์เป็นการ์ดสถานะใน modal เก่า
+            // if (error.response?.data?.steps) setStepStatuses(error.response.data.steps);
             // backend (เช่น checkSystemOpenMiddleware ตอนปิดระบบ) ตอบ error กลับมาที่ key
             // "status_message" ไม่ใช่ "message" — ถ้าอ่านผิด key จะเหลือ error.message ของ axios
             // เอง (เช่น "Request failed with status code 503") ซึ่งไม่ใช่ข้อความจริงจาก backend
@@ -285,6 +319,20 @@ function PlanSummaryView(props) {
         }, 2000);
     };
 
+
+    // [NEW v2] ปุ่ม "ดาวน์โหลดสัญญา" ใน modal ผลลงทะเบียน (กรณีสำเร็จทุกบัญชี/บางบัญชี)
+    // ปิด modal แล้วดาวน์โหลดไฟล์ จากนั้นขึ้น modal สำเร็จที่ปิดเองใน 2 วินาที (ของเดิม ไม่เปลี่ยน)
+    const handleResultDownload = () => {
+        setIsResultModalOpen(false);
+        if (pendingDownloadResult) finalizeDownload(pendingDownloadResult);
+    };
+
+    // [NEW v2] ปุ่ม "ปิด" ใน modal กรณีไม่สำเร็จทุกบัญชี — ไม่มีสัญญาให้ทำต่อ
+    // handleCancel ยกเลิกแผนที่บันทึกไว้ (ข้ามบัญชีที่ CBS รับแล้ว) แล้วพากลับหน้า consent ตามพฤติกรรมเดิม
+    const handleResultClose = () => {
+        setIsResultModalOpen(false);
+        handleCancel();
+    };
 
     // ข้อมูลลูกค้า
     // const customer = customerInfo || targetInfo || {};
@@ -426,6 +474,8 @@ function PlanSummaryView(props) {
                 hideCancel={true}
             />
 
+            {/* [OLD v1] modal ผิดพลาด + modal ดาวน์โหลดแบบเก่า (การ์ดสถานะ 2 แถว/รายการข้อผิดพลาดแบบมีเลขข้อ)
+                ถูกแทนที่ด้วย modal ใหม่ด้านล่าง — comment ไว้อ้างอิง
             <ModalComponent
                 isOpen={downloadError !== ""}
                 onClose={() => handleCloseDownloadError()}
@@ -443,11 +493,6 @@ function PlanSummaryView(props) {
                 hideCancel={true}
             />
 
-            {/* modal "ดาวน์โหลดสัญญา" ตัวเดียว — เปิดหลัง backend ทำครบทุกขั้นแล้ว
-                โชว์ผลลัพธ์ตามจริง: บัญชีที่ CBS ปฏิเสธ (เตือน), ส่งอีเมลไม่สำเร็จ (เตือน), และสถานะทุกขั้นตอน
-                พร้อมปุ่ม "ดาวน์โหลด" — ปิดโดยคลิกนอก modal ไม่ได้ (onClose เป็น no-op) ไม่งั้นผู้ใช้จะไม่มีทางกดดาวน์โหลด */}
-            {/* ใช้ variant="confirm" เพื่อวาง layout เอง (ส่วนหัว/กล่องเตือน/การ์ดสถานะ/รหัสผ่าน)
-                ไม่ให้ ModalComponent ครอบ content ด้วย <p> และไอคอน emoji แบบ variant อื่น */}
             <ModalComponent
                 isOpen={isDownloadModalOpen}
                 onClose={() => {}}
@@ -466,6 +511,38 @@ function PlanSummaryView(props) {
                 confirmText="ดาวน์โหลดสัญญา"
                 confirmColor="primary"
                 hideCancel={true}
+            />
+            */}
+
+            {/* [NEW v2] ข้อผิดพลาดอื่นที่ไม่อยู่ในรูปอ้างอิง (บันทึกแผนไม่ผ่าน, ระบบปิด, สร้าง PDF พัง, เครือข่าย ฯลฯ)
+                ใช้ modal ผิดพลาดมาตรฐาน (ไอคอน ❌ + ข้อความ) */}
+            <ModalComponent
+                isOpen={downloadError !== ""}
+                onClose={() => handleCloseDownloadError()}
+                onConfirm={() => handleCloseDownloadError()}
+                variant="error"
+                title="ดำเนินการไม่สำเร็จ"
+                content={downloadError}
+                confirmText="ปิด"
+                hideCancel={true}
+            />
+
+            {/* [NEW v2] modal ผลลงทะเบียนตามรูปอ้างอิง 3 กรณี (สำเร็จทุกบัญชี / ไม่สำเร็จทุกบัญชี / สำเร็จบางบัญชี)
+                ปุ่มอยู่ในเนื้อ modal (ตามรูป) จึงปิดปุ่มล่างของ ModalComponent (showActions=false)
+                ปิดโดยคลิกนอก modal ไม่ได้ (onClose เป็น no-op) ไม่งั้นผู้ใช้จะไม่มีทางกดดาวน์โหลด/ปิดเอง */}
+            <ModalComponent
+                isOpen={isResultModalOpen}
+                onClose={() => {}}
+                variant="confirm"
+                showActions={false}
+                paperSx={{ borderRadius: "28px" }}
+                content={
+                    <RegistrationResultContent
+                        result={registrationResult}
+                        onDownload={handleResultDownload}
+                        onClose={handleResultClose}
+                    />
+                }
             />
 
             <ModalComponent
